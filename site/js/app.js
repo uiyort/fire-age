@@ -542,6 +542,7 @@ function renderFast() {
   renderSideLinks();
   renderGoal(p);
   persist();
+  countSeen();
 }
 
 // The parts that solve the plan many times over: other places, the lab cards and the professional tables.
@@ -839,11 +840,66 @@ function renderCards(p) {
   }
 }
 
-let calcCounted = false;
-function countCalculation() {
-  if (calcCounted) return;
-  calcCounted = true;
-  track('calc_done');
+// ---- Counts, each at most once a page view; none carries an input value (functions/api/e.js).
+const counted = new Set();
+function countOnce(name) {
+  if (counted.has(name)) return;
+  counted.add(name);
+  track(name);
+}
+const countCalculation = () => countOnce('calc_done');
+
+// The example amounts, and which of them have been typed over in this page view. The age is left out: it may really be 30.
+const AMOUNTS = ['assets', 'income', 'expense'];
+const EXAMPLE = defaultState(DATA);
+const typedAmounts = new Set();
+function noteTyped(id) {
+  if (!AMOUNTS.includes(id)) return;
+  typedAmounts.add(id);
+  if (typedAmounts.size === AMOUNTS.length) countOnce('fill_core');
+}
+
+// Whose numbers the result rests on: 'own' once no amount is still the example (typed now, or saved as something else
+// on an earlier visit), 'example' while any is; null for a link's numbers and while the result is held.
+function whoseNumbers() {
+  if (linkHeld || isHeld()) return null;
+  return AMOUNTS.every(k => typedAmounts.has(k) || ((returning || linked) && S[k] !== EXAMPLE[k])) ? 'own' : 'example';
+}
+
+// A part that has come into view is counted by whose numbers it shows. One already in view is counted when the numbers
+// become one's own, so each refresh checks again. On the example, the two zones count only after a scroll.
+const SEEN = { headline: 'result_seen', 'zone-faster': 'zone_faster', 'zone-risk': 'zone_risk' };
+const inView = new Set();
+function countSeen() {
+  if (!inView.size) return;
+  const whose = whoseNumbers();
+  if (whose === 'own') for (const id of inView) countOnce(SEEN[id]);
+  else if (whose === 'example' && window.scrollY > 0 && (inView.has('zone-faster') || inView.has('zone-risk'))) countOnce('zone_example');
+}
+function watchSeen() {
+  if (!('IntersectionObserver' in window)) return;
+  // A part counts once any of it is in the upper 70% of the screen, not when its edge first shows at the bottom.
+  const watcher = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) inView.add(entry.target.id);
+      else inView.delete(entry.target.id);
+    }
+    countSeen();
+  }, { rootMargin: '0px 0px -30% 0px' });
+  for (const id of Object.keys(SEEN)) watcher.observe($(id));
+}
+
+// return_visit: this browser was last here on another day. The day stays in the browser and is never sent.
+const LAST_DAY_KEY = 'fire-age-last-day-v1';
+function cameBack() {
+  try {
+    const now = new Date(), day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    const last = storage?.getItem(LAST_DAY_KEY);
+    storage?.setItem(LAST_DAY_KEY, day);
+    return last != null && last !== day;
+  } catch {
+    return false;
+  }
 }
 
 // ---- A stopped result. problems() judges every rule; the page only marks the fields it names and holds the result.
@@ -1372,6 +1428,7 @@ function onInput(ev) {
     labValues = {};
     S = setSplit(S, part, el.value, DATA);
     countCalculation();
+    noteTyped('expense');
     // The total and its line follow every keystroke, also while a stop on the parts waits for the field to be left.
     syncSplit();
     refresh();
@@ -1421,6 +1478,7 @@ function onInput(ev) {
   const value = f.monthly && el.value !== '' ? Number(el.value) * 12 : el.value;
   S = setField(S, f.id, value, DATA, { commit: false });
   countCalculation();
+  noteTyped(f.id);
   refresh();
 }
 
@@ -1471,6 +1529,8 @@ async function saveCard() {
     hint.textContent = '微信里请长按上面的图片，选择保存。';
     hint.classList.add('emph');
     $('share-img').scrollIntoView({ block: 'center' });
+    // The long press itself cannot be seen, so in WeChat card_save counts asking how to save.
+    countOnce('card_save');
     return;
   }
   if (touch) {
@@ -1480,6 +1540,7 @@ async function saveCard() {
       const file = new File([blob], 'fire-age.png', { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] });
+        countOnce('card_save');
         return;
       }
     } catch (err) {
@@ -1492,6 +1553,7 @@ async function saveCard() {
   document.body.append(link);
   link.click();
   link.remove();
+  countOnce('card_save');
 }
 
 function summaryInput() {
@@ -1712,7 +1774,8 @@ function onClick(ev) {
     if (stopAtProblem()) return;
     $('share-btn').closest('.goal-row').hidden = true;
     $('share-title').textContent = '你的放假卡';
-    track('card_generate');
+    countOnce('card_generate');
+    if (whoseNumbers() === 'example') countOnce('card_example');
     flushSimulation();
     showCard(cardSpec());
     return;
@@ -1723,6 +1786,7 @@ function onClick(ev) {
   }
   if (ev.target.id === 'start-calc') {
     if (stopAtProblem()) return;
+    if (groupStates(S, markedNow, DATA).now.example) countOnce('calc_example');
     endIntro();
     try { storage.setItem(STARTED_KEY, '1'); } catch { /* the start screen shows again next time at worst */ }
     $('inputs-box').open = false;
@@ -1743,7 +1807,6 @@ function onClick(ev) {
   if (ev.target.id === 'scn-next') {
     scnIndex += 1;
     if (scnIndex === SCENARIOS.length) {
-      if (!crowd.sent) track('views_done');
       joinCrowd();
       return;
     }
@@ -1939,10 +2002,13 @@ function init() {
     renderSimulation();
   }
   fitSide();
-  initAnalytics(location.href, DATA.version);
+  initAnalytics(location.href, DATA.version, wide.matches ? 'computer' : 'phone');
   track('visit');
   // Counted against visits from the same channel, this shows whether a site dropped the link's numbers.
   if (linked) track('link_open');
+  // A link's numbers open in place of the saved ones, so a link is not a return.
+  if (cameBack() && !linked) track('return_visit');
+  watchSeen();
 }
 
 init();

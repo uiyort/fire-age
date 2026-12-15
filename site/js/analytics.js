@@ -11,15 +11,16 @@ export function channelFromUrl(href) {
   }
 }
 
-let context = { channel: 'direct', version: '' };
+let context = { channel: 'direct', version: '', device: '' };
 
-export function initAnalytics(href, version) {
-  context = { channel: channelFromUrl(href), version };
+// device: 'phone' or 'computer', read once by the caller from the screen width the layout uses.
+export function initAnalytics(href, version, device) {
+  context = { channel: channelFromUrl(href), version, device };
 }
 
 export function track(name) {
   try {
-    navigator.sendBeacon(ENDPOINT, JSON.stringify({ e: name, c: context.channel, v: context.version }));
+    navigator.sendBeacon(ENDPOINT, JSON.stringify({ e: name, c: context.channel, v: context.version, d: context.device }));
   } catch {
     // Counting is optional; ignore any failure.
   }
