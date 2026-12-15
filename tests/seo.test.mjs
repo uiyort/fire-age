@@ -38,12 +38,6 @@ test('each public page has a canonical address, a description and sharing tags',
   }
 });
 
-test('the studio stays out of the sitemap and out of search results', () => {
-  assert.ok(!read('sitemap.xml').includes('studio'));
-  assert.match(read('studio/index.html'), /<meta name="robots" content="noindex, nofollow">/);
-  assert.equal(canonical(read('studio/index.html')), null);
-});
-
 test('an unknown address gets a 404 page that stays out of search and leads home', () => {
   const html = read('404.html');
   assert.match(html, /<meta name="robots" content="noindex">/);

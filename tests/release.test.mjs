@@ -36,11 +36,10 @@ test('the book title is not used as the product name', () => {
   }
 });
 
-test('headers block framing, set the policy and hide the studio', () => {
+test('headers block framing and set the policy', () => {
   const h = readFileSync('site/_headers', 'utf8');
   assert.match(h, /Content-Security-Policy:.*default-src 'self'/);
   assert.match(h, /frame-ancestors 'none'/);
-  assert.match(h, /\/studio\/\*[\s\S]*X-Robots-Tag: noindex/);
 });
 
 test('the mainland check passes on most probes within 3 seconds', () => {

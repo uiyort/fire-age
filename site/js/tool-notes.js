@@ -1,5 +1,5 @@
 // 本工具设定: every assumption the tool makes is a button that opens its explanation (app.js shows it in #tool-pop).
-// The explanations follow docs/copy-framework.md: what the number is, why it is set so, and whether it can be changed.
+// Each explanation says what the number is, why it is set so, and whether it can be changed.
 const escapeAttr = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pctText = (v, d = 0) => `${Number(v.toFixed(d))}%`;
 

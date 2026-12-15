@@ -3,6 +3,3 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Cache-Control: no-cache
-
-/studio/*
-  X-Robots-Tag: noindex, nofollow

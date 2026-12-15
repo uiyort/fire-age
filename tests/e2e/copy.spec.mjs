@@ -1,4 +1,4 @@
-// The mechanical rules of docs/copy-framework.md, checked on the text a reader actually sees, in both views and in
+// The site's mechanical copy rules, checked on the text a reader actually sees, in both views and in
 // the situations that change the wording. The rules that need a reader are reviewed by hand.
 import { test, expect } from '@playwright/test';
 

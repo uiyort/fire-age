@@ -208,7 +208,7 @@ test('I14: no learning card points at a product type', () => {
 
 test('no visitor-facing text says 杠杆, 裸放 or 解锁', async () => {
   const { readFileSync } = await import('node:fs');
-  for (const f of ['site/index.html', 'site/method.html', 'site/js/views.js', 'site/js/card.js', 'site/js/studio.js', 'site/js/app.js', 'site/js/holiday.js', 'site/js/levers.js']) {
+  for (const f of ['site/index.html', 'site/method.html', 'site/js/views.js', 'site/js/card.js', 'site/js/app.js', 'site/js/holiday.js', 'site/js/levers.js']) {
     const visible = readFileSync(f, 'utf8').split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
     for (const word of ['杠杆', '裸放', '解锁']) assert.ok(!visible.includes(word), `${f}: ${word}`);
   }
