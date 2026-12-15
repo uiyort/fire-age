@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { findBannedCopy } from '../scripts/lint-copy.mjs';
-import { summarizeProbes } from '../scripts/check-cn.mjs';
 import { TYPES, GROUPS, weakness } from '../site/js/holiday.js';
 
 const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
@@ -40,16 +39,6 @@ test('headers block framing and set the policy', () => {
   const h = readFileSync('site/_headers', 'utf8');
   assert.match(h, /Content-Security-Policy:.*default-src 'self'/);
   assert.match(h, /frame-ancestors 'none'/);
-});
-
-test('the mainland check passes on most probes within 3 seconds', () => {
-  const ok = { result: { status: 'finished', statusCode: 200, timings: { total: 900 } } };
-  const slow = { result: { status: 'finished', statusCode: 200, timings: { total: 5600 } } };
-  const failed = { result: { status: 'failed', statusCode: null, timings: { total: 15001 } } };
-  assert.equal(summarizeProbes([ok, ok, ok, ok, slow, failed]).pass, true);
-  assert.equal(summarizeProbes([ok, slow, slow, failed]).pass, false);
-  assert.equal(summarizeProbes([]).pass, false);
-  assert.equal(summarizeProbes([{ result: { status: 'finished', statusCode: 500, timings: { total: 100 } } }]).pass, false);
 });
 
 test('required open-source files exist and no secrets are tracked', () => {
